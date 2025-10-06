@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procesador Inteligente de PQRSDF</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #4361ee;
+            --primary-dark: #3a56d4;
+            --secondary: #7209b7;
+            --success: #06d6a0;
+            --warning: #ffd166;
+            --danger: #ef476f;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --gray: #6c757d;
+            --gray-light: #e9ecef;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            padding: 30px;
+            margin-bottom: 20px;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .header::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100px;
+            height: 4px;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            border-radius: 2px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: var(--gray);
+            font-size: 1.1rem;
+        }
+
+        .upload-area {
+            border: 3px dashed var(--gray-light);
+            border-radius: 15px;
+            padding: 50px 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 25px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-area::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transition: left 0.5s;
+        }
+
+        .upload-area:hover::before {
+            left: 100%;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary);
+            background-color: rgba(67, 97, 238, 0.05);
+        }
+
+        .upload-area.uploaded {
+            border-color: var(--success);
+            background-color: rgba(6, 214, 160, 0.05);
+        }
+
+        .upload-area input {
+            display: none;
+        }
+
+        .upload-icon {
+            font-size: 5rem;
+            color: var(--gray-light);
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .upload-area:hover .upload-icon {
+            color: var(--primary);
+            transform: scale(1.1);
+        }
+
+        .upload-area.uploaded .upload-icon {
+            color: var(--success);
+        }
+
+        .upload-text {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--dark);
+            margin-bottom: 10px;
+        }
+
+        .upload-area.uploaded .upload-text {
+            color: var(--success);
+        }
+
+        .upload-subtext {
+            font-size: 0.9rem;
+            color: var(--gray);
+        }
+
+        .upload-area.uploaded .upload-subtext {
+            color: #06a37c;
+        }
+
+        .error-message {
+            background-color: #ffe6e6;
+            border-left: 4px solid var(--danger);
+            padding: 15px;
+            margin-bottom: 25px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            animation: shake 0.5s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .error-icon {
+            color: var(--danger);
+            margin-right: 10px;
+            font-size: 1.2rem;
+        }
+
+        .error-text {
+            color: #a61e1e;
+            font-weight: 500;
+        }
+
+        .progress-container {
+            margin-bottom: 25px;
+            display: none;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background-color: var(--gray-light);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .progress-text {
+            text-align: center;
+            font-size: 0.9rem;
+            color: var(--gray);
+        }
+
+        .data-summary {
+            background: linear-gradient(135deg, #4361ee 0%, #3a0ca3 100%);
+            color: white;
+            padding: 25px;
+            margin-bottom: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .data-summary h3 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+        }
+
+        .data-summary h3 i {
+            margin-right: 10px;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        @media (min-width: 768px) {
+            .metrics-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .metric-card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .metric-label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            margin-bottom: 8px;
+        }
+
+        .metric-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .input-section {
+            background-color: white;
+            border: 2px solid var(--gray-light);
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 25px;
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .input-label {
+            display: block;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--dark);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-label i {
+            margin-right: 10px;
+            color: var(--primary);
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 15px 20px;
+            font-size: 1.1rem;
+            border: 2px solid var(--gray-light);
+            border-radius: 10px;
+            transition: all 0.3s;
+            background-color: var(--light);
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.2);
+            background-color: white;
+        }
+
+        .generate-button {
+            width: 100%;
+            padding: 18px 25px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 1.1rem;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            color: white;
+            box-shadow: 0 10px 20px rgba(67, 97, 238, 0.3);
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .generate-button:hover {
+            background: linear-gradient(to right, var(--primary-dark), #5a08a3);
+            transform: translateY(-3px);
+            box-shadow: 0 15px 25px rgba(67, 97, 238, 0.4);
+        }
+
+        .generate-button:active {
+            transform: translateY(1px);
+        }
+
+        .generate-button:disabled {
+            background: var(--gray);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .button-icon {
+            margin-right: 10px;
+        }
+
+        .spinner {
+            animation: spin 1s linear infinite;
+            margin-right: 12px;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .info-section {
+            background: linear-gradient(135deg, #06d6a0 0%, #04a580 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin-top: 25px;
+            box-shadow: 0 10px 20px rgba(6, 214, 160, 0.2);
+            animation: fadeIn 0.5s ease;
+        }
+
+        .info-section h3 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+
+        .info-section h3 i {
+            margin-right: 10px;
+        }
+
+        .info-list {
+            list-style: none;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        @media (min-width: 768px) {
+            .info-list {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .info-list li {
+            margin-bottom: 8px;
+            padding-left: 10px;
+            position: relative;
+        }
+
+        .info-list li::before {
+            content: '✓';
+            position: absolute;
+            left: -10px;
+            color: white;
+            font-weight: bold;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            color: white;
+            font-size: 0.9rem;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .credits {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255,255,255,0.2);
+            color: white;
+            font-size: 0.9rem;
+            width: 100%;
+            max-width: 1000px;
+        }
+
+        .credits a {
+            color: var(--warning);
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .credits a:hover {
+            color: white;
+            text-decoration: underline;
+        }
+
+        .file-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .file-size {
+            font-size: 0.8rem;
+            opacity: 0.8;
+        }
+
+        .file-type {
+            font-size: 0.8rem;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="header">
+                <h1><i class="fas fa-chart-line"></i> Procesador Inteligente de PQRSDF</h1>
+                <p>Sube tu archivo Excel y obtén análisis completo con métricas automáticas</p>
+            </div>
+
+            <!-- Área de carga -->
+            <div class="upload-area" id="uploadArea">
+                <input type="file" id="fileInput" accept=".xlsx,.xls">
+                <div class="upload-content">
+                    <i class="fas fa-cloud-upload-alt upload-icon"></i>
+                    <p class="upload-text">Arrastra tu archivo Excel aquí</p>
+                    <p class="upload-subtext">o haz clic para seleccionar</p>
+                    <p class="upload-subtext">Formatos soportados: .xlsx, .xls</p>
+                </div>
+            </div>
+
+            <!-- Barra de progreso -->
+            <div class="progress-container" id="progressContainer">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <div class="progress-text" id="progressText">Procesando archivo...</div>
+            </div>
+
+            <!-- Mensaje de error -->
+            <div class="error-message" id="errorMessage" style="display: none;">
+                <i class="fas fa-exclamation-circle error-icon"></i>
+                <p class="error-text" id="errorText"></p>
+            </div>
+
+            <!-- Resumen de datos extraídos -->
+            <div class="data-summary" id="dataSummary">
+                <h3><i class="fas fa-chart-bar"></i> Datos Extraídos del Archivo</h3>
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <p class="metric-label">Total Registros</p>
+                        <p class="metric-value" id="totalRecords">0</p>
+                    </div>
+                    <div class="metric-card">
+                        <p class="metric-label">Quejas</p>
+                        <p class="metric-value" id="totalComplaints">0</p>
+                    </div>
+                    <div class="metric-card">
+                        <p class="metric-label">Sugerencias</p>
+                        <p class="metric-value" id="totalSuggestions">0</p>
+                    </div>
+                    <div class="metric-card">
+                        <p class="metric-label">Promedio Días</p>
+                        <p class="metric-value" id="averageDays">0</p>
+                    </div>
+                </div>
+                <div class="file-info">
+                    <div class="file-size" id="fileSize"></div>
+                    <div class="file-type" id="fileType"></div>
+                </div>
+            </div>
+
+            <!-- Input de pacientes -->
+            <div class="input-section" id="inputSection">
+                <label class="input-label"><i class="fas fa-users"></i> Pacientes Atendidos en el Período:</label>
+                <input type="number" id="patientsInput" class="input-field" value="500" min="1">
+            </div>
+
+            <!-- Botón de descarga -->
+            <button class="generate-button" id="generateButton" disabled>
+                <i class="fas fa-download button-icon"></i>
+                GENERAR EXCEL CON ANÁLISIS COMPLETO
+            </button>
+
+            <!-- Información -->
+            <div class="info-section">
+                <h3><i class="fas fa-star"></i> El Excel generado incluirá:</h3>
+                <ul class="info-list">
+                    <li>Promedio de oportunidad de respuesta (días hábiles)</li>
+                    <li>Porcentaje de PQRSDF respondidas</li>
+                    <li>Porcentaje PQR / Pacientes atendidos</li>
+                    <li>Análisis por tipo (Quejas vs Sugerencias)</li>
+                    <li>Análisis por clasificación</li>
+                    <li>Semáforo automático de oportunidad</li>
+                    <li>Hoja de resumen con todas las métricas</li>
+                    <li>Gráficos y visualizaciones de datos</li>
+                </ul>
+            </div>
+
+            <div class="footer">
+                <p><i class="fas fa-hospital"></i> E.S.E. Hospital Nuestra Señora del Carmen</p>
+                <p>El Colegio, Cundinamarca</p>
+            </div>
+        </div>
+
+        <div class="credits">
+            Desarrollado por <a href="https://github.com/andrezoficial" target="_blank">andrezoficial</a>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales
+        let currentFile = null;
+        let extractedData = null;
+        let pacientesAtendidos = 500;
+
+        // Elementos del DOM
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const errorMessage = document.getElementById('errorMessage');
+        const errorText = document.getElementById('errorText');
+        const dataSummary = document.getElementById('dataSummary');
+        const totalRecords = document.getElementById('totalRecords');
+        const totalComplaints = document.getElementById('totalComplaints');
+        const totalSuggestions = document.getElementById('totalSuggestions');
+        const averageDays = document.getElementById('averageDays');
+        const fileSize = document.getElementById('fileSize');
+        const fileType = document.getElementById('fileType');
+        const inputSection = document.getElementById('inputSection');
+        const patientsInput = document.getElementById('patientsInput');
+        const generateButton = document.getElementById('generateButton');
+
+        // Event Listeners
+        uploadArea.addEventListener('click', () => fileInput.click());
+        uploadArea.addEventListener('dragover', handleDragOver);
+        uploadArea.addEventListener('dragleave', handleDragLeave);
+        uploadArea.addEventListener('drop', handleFileDrop);
+        fileInput.addEventListener('change', handleFileSelect);
+        patientsInput.addEventListener('input', handlePatientsInput);
+        generateButton.addEventListener('click', generateEnhancedExcel);
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            uploadArea.style.borderColor = 'var(--primary)';
+            uploadArea.style.backgroundColor = 'rgba(67, 97, 238, 0.05)';
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            if (!uploadArea.contains(e.relatedTarget)) {
+                uploadArea.style.borderColor = 'var(--gray-light)';
+                uploadArea.style.backgroundColor = '';
+            }
+        }
+
+        function handleFileDrop(e) {
+            e.preventDefault();
+            uploadArea.style.borderColor = 'var(--gray-light)';
+            uploadArea.style.backgroundColor = '';
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                processFile(files[0]);
+            }
+        }
+
+        function handleFileSelect(e) {
+            const files = e.target.files;
+            if (files.length > 0) {
+                processFile(files[0]);
+            }
+        }
+
+        function handlePatientsInput(e) {
+            pacientesAtendidos = parseInt(e.target.value) || 500;
+        }
+
+        function processFile(file) {
+            // Validar tipo de archivo
+            if (!file.name.match(/\.(xlsx|xls)$/)) {
+                showError('Por favor, selecciona un archivo Excel válido (.xlsx o .xls)');
+                return;
+            }
+
+            currentFile = file;
+            hideError();
+            
+            // Mostrar barra de progreso
+            progressContainer.style.display = 'block';
+            updateProgress(10, 'Validando archivo...');
+            
+            // Actualizar UI
+            uploadArea.classList.add('uploaded');
+            uploadArea.querySelector('.upload-icon').className = 'fas fa-file-excel upload-icon';
+            uploadArea.querySelector('.upload-text').textContent = `Archivo cargado: ${file.name}`;
+            uploadArea.querySelector('.upload-subtext').textContent = 'Procesando...';
+
+            // Mostrar información del archivo
+            const fileSizeMB = (file.size / (1024 * 1024)).toFixed(2);
+            fileSize.textContent = `Tamaño: ${fileSizeMB} MB`;
+            fileType.textContent = `Tipo: ${file.name.split('.').pop().toUpperCase()}`;
+
+            // Procesar archivo
+            updateProgress(30, 'Leyendo archivo...');
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    updateProgress(60, 'Procesando datos...');
+                    
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+
+                    // Extraer datos del archivo
+                    extractedData = processExcelData(jsonData);
+                    
+                    updateProgress(90, 'Generando resumen...');
+                    
+                    // Actualizar UI con datos extraídos
+                    updateDataSummary(extractedData);
+                    uploadArea.querySelector('.upload-subtext').textContent = 
+                        `${extractedData.totalRegistros} registros procesados`;
+                    
+                    updateProgress(100, 'Completado');
+                    
+                    // Ocultar barra de progreso después de un tiempo
+                    setTimeout(() => {
+                        progressContainer.style.display = 'none';
+                    }, 1000);
+                    
+                    // Mostrar secciones adicionales
+                    inputSection.style.display = 'block';
+                    generateButton.style.display = 'flex';
+                    generateButton.disabled = false;
+                    
+                } catch (err) {
+                    showError('Error al procesar el archivo. Asegúrate de que sea un archivo Excel válido.');
+                    console.error(err);
+                    progressContainer.style.display = 'none';
+                }
+            };
+            
+            reader.onerror = function() {
+                showError('Error al leer el archivo. Inténtalo de nuevo.');
+                progressContainer.style.display = 'none';
+            };
+            
+            reader.readAsArrayBuffer(file);
+        }
+
+        function updateProgress(percent, text) {
+            progressFill.style.width = percent + '%';
+            progressText.textContent = text;
+        }
+
+        function processExcelData(rawData) {
+            // Buscar la fila de encabezados
+            let headerRow = -1;
+            for (let i = 0; i < Math.min(10, rawData.length); i++) {
+                const row = rawData[i];
+                if (row && row.some(cell => 
+                    cell && typeof cell === 'string' && 
+                    (cell.includes('RADICADO') || cell.includes('TIPO') || cell.includes('FECHA'))
+                )) {
+                    headerRow = i;
+                    break;
+                }
+            }
+
+            if (headerRow === -1) {
+                throw new Error('No se encontraron encabezados válidos');
+            }
+
+            const headers = rawData[headerRow];
+            const dataRows = rawData.slice(headerRow + 1).filter(row => 
+                row && row.length > 0 && row.some(cell => cell !== null && cell !== undefined && cell !== '')
+            );
+
+            // Identificar índices de columnas importantes
+            const indices = {
+                radicado: findColumnIndex(headers, ['RADICADO', 'NUMERO']),
+                tipo: findColumnIndex(headers, ['TIPO', 'TIPO PQRSDF']),
+                fecha: findColumnIndex(headers, ['FECHA', 'RADICACIÓN']),
+                descripcion: findColumnIndex(headers, ['DESCRIPCION', 'DESCRIPCIÓN']),
+                area: findColumnIndex(headers, ['AREA', 'ÁREA']),
+                clasificacion: findColumnIndex(headers, ['CLASIFICACION', 'CLASIFICACIÓN']),
+                diasHabiles: findColumnIndex(headers, ['DIAS', 'HABILES', 'OPORTUNIDAD']),
+                fechaRespuesta: findColumnIndex(headers, ['RESPUESTA', 'FECHA RESPUESTA']),
+                estado: findColumnIndex(headers, ['ESTADO', 'RESULTADO']),
+            };
+
+            const processedData = dataRows.map(row => ({
+                radicado: row[indices.radicado] || '',
+                tipo: row[indices.tipo] || '',
+                fecha: row[indices.fecha] || '',
+                descripcion: row[indices.descripcion] || '',
+                area: row[indices.area] || '',
+                clasificacion: row[indices.clasificacion] || '',
+                diasHabiles: parseFloat(row[indices.diasHabiles]) || 0,
+                fechaRespuesta: row[indices.fechaRespuesta] || '',
+                estado: row[indices.estado] || 'CERRADA',
+                rowData: row
+            })).filter(item => item.radicado && item.radicado.toString().trim() !== '');
+
+            return {
+                headers: headers,
+                data: processedData,
+                rawData: rawData,
+                totalRegistros: processedData.length
+            };
+        }
+
+        function findColumnIndex(headers, keywords) {
+            for (let i = 0; i < headers.length; i++) {
+                const header = String(headers[i] || '').toUpperCase();
+                if (keywords.some(keyword => header.includes(keyword.toUpperCase()))) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        function updateDataSummary(data) {
+            totalRecords.textContent = data.totalRegistros;
+            
+            const quejas = data.data.filter(d => d.tipo.toUpperCase().includes('QUEJA')).length;
+            const sugerencias = data.data.filter(d => d.tipo.toUpperCase().includes('SUGERENCIA')).length;
+            const promedioDias = (data.data.reduce((a, b) => a + b.diasHabiles, 0) / data.data.length).toFixed(1);
+            
+            totalComplaints.textContent = quejas;
+            totalSuggestions.textContent = sugerencias;
+            averageDays.textContent = promedioDias;
+            
+            dataSummary.style.display = 'block';
+        }
+
+        function generateEnhancedExcel() {
+            if (!extractedData) return;
+
+            // Mostrar estado de procesamiento
+            generateButton.disabled = true;
+            generateButton.innerHTML = '<i class="fas fa-spinner spinner"></i> Generando Excel...';
+
+            // Mostrar barra de progreso
+            progressContainer.style.display = 'block';
+            updateProgress(10, 'Preparando datos...');
+
+            setTimeout(() => {
+                updateProgress(30, 'Generando hojas de cálculo...');
+                
+                const { data, headers } = extractedData;
+
+                // Preparar datos para la hoja principal con formato mejorado
+                const mainData = [
+                    ['CONTROL PQRSDF - PROCESADO'],
+                    ['E.S.E. HOSPITAL NUESTRA SEÑORA DEL CARMEN - EL COLEGIO'],
+                    ['Fecha de generación:', new Date().toLocaleDateString('es-CO')],
+                    [],
+                    headers,
+                    ...data.map(row => row.rowData)
+                ];
+
+                // Agregar métricas al final
+                const lastDataRow = mainData.length;
+                mainData.push(
+                    [],
+                    ['RESUMEN ESTADÍSTICO'],
+                    ['🟦 OPORTUNIDAD DE RESPUESTA (DÍAS HÁBILES):', { f: `AVERAGE(Q6:Q${lastDataRow - 2})` }],
+                    ['🟩 % PQRSDF RESPONDIDAS:', { f: `COUNTA(P6:P${lastDataRow - 2})/COUNTA(F6:F${lastDataRow - 2})*100` }],
+                    ['🟥 % PQR / PACIENTES ATENDIDOS:', { f: `COUNTA(F6:F${lastDataRow - 2})/ResumenPQRSDF!B2*100` }],
+                    ['📊 TOTAL PQRSDF PROCESADAS:', { f: `COUNTA(F6:F${lastDataRow - 2})` }]
+                );
+
+                updateProgress(60, 'Calculando métricas...');
+
+                // Calcular métricas para el resumen
+                const totalPQRS = data.length;
+                const diasHabiles = data.map(d => d.diasHabiles).filter(d => d > 0);
+                const promedioDias = diasHabiles.length > 0 
+                    ? (diasHabiles.reduce((a, b) => a + b, 0) / diasHabiles.length).toFixed(1)
+                    : 0;
+
+                const tiposCount = {};
+                const clasificacionCount = {};
+                data.forEach(item => {
+                    tiposCount[item.tipo] = (tiposCount[item.tipo] || 0) + 1;
+                    clasificacionCount[item.clasificacion] = (clasificacionCount[item.clasificacion] || 0) + 1;
+                });
+
+                // Preparar hoja de resumen con formato mejorado
+                const resumenData = [
+                    ['RESUMEN PQRSDF - PROCESADO'],
+                    ['PACIENTES ATENDIDOS:', pacientesAtendidos],
+                    ['FECHA DE GENERACIÓN:', new Date().toLocaleDateString('es-CO')],
+                    [],
+                    ['INDICADORES PRINCIPALES', '', 'META', 'EVALUACIÓN'],
+                    ['Promedio Tiempo de Respuesta (días hábiles)', { f: 'Principal!B' + (lastDataRow + 3) }, '10 días o menos', { f: 'IF(B6<=5,"🟢 EXCELENTE",IF(B6<=10,"🟡 ACEPTABLE","🔴 DEBE MEJORAR"))' }],
+                    ['% PQRSDF Respondidas', { f: 'Principal!B' + (lastDataRow + 4) }, '100%', { f: 'IF(B7>=100,"🟢 CUMPLE","🔴 NO CUMPLE")' }],
+                    ['% PQR / Pacientes Atendidos', { f: 'Principal!B' + (lastDataRow + 5) }, 'Menor a 10%', { f: 'IF(B8<10,"🟢 ACEPTABLE","🔴 ALTO")' }],
+                    ['Total PQRSDF Recibidas', totalPQRS, '', ''],
+                    [],
+                    ['ANÁLISIS POR TIPO DE PQRSDF'],
+                    ['TIPO', 'CANTIDAD', 'PORCENTAJE'],
+                ];
+
+                Object.entries(tiposCount).forEach(([tipo, count]) => {
+                    resumenData.push([tipo, count, { f: `B${resumenData.length + 1}/B9*100&"%"` }]);
+                });
+
+                resumenData.push(
+                    [],
+                    ['ANÁLISIS POR CLASIFICACIÓN'],
+                    ['CLASIFICACIÓN', 'CANTIDAD', 'PORCENTAJE']
+                );
+
+                Object.entries(clasificacionCount).forEach(([clasif, count]) => {
+                    resumenData.push([clasif, count, { f: `B${resumenData.length + 1}/B9*100&"%"` }]);
+                });
+
+                resumenData.push(
+                    [],
+                    ['SEMÁFORO DE OPORTUNIDAD DE RESPUESTA'],
+                    ['RANGO (DÍAS)', 'CLASIFICACIÓN', 'COLOR', 'RECOMENDACIÓN'],
+                    ['0 - 5 días', 'EXCELENTE', '🟢', 'Mantener proceso actual'],
+                    ['6 - 10 días', 'ACEPTABLE', '🟡', 'Revisar áreas de mejora'],
+                    ['Más de 10 días', 'DEBE MEJORAR', '🔴', 'Revisión urgente necesaria'],
+                    [],
+                    ['TIEMPO PROMEDIO ACTUAL:', { f: 'B6' }, { f: 'D6' }],
+                    ['RECOMENDACIÓN GENERAL:', { f: 'IF(B6<=5,"Excelente desempeño",IF(B6<=10,"Desempeño aceptable","Se requiere mejora urgente"))' }]
+                );
+
+                updateProgress(80, 'Aplicando formatos...');
+
+                // Crear el libro de trabajo
+                const wb = XLSX.utils.book_new();
+                
+                // Hoja Principal con formato
+                const ws1 = XLSX.utils.aoa_to_sheet(mainData);
+                
+                // Aplicar formatos a la hoja principal
+                if (!ws1['!merges']) ws1['!merges'] = [];
+                
+                // Fusionar celdas de título
+                ws1['!merges'].push({ s: { r: 0, c: 0 }, e: { r: 0, c: headers.length - 1 } });
+                ws1['!merges'].push({ s: { r: 1, c: 0 }, e: { r: 1, c: headers.length - 1 } });
+                ws1['!merges'].push({ s: { r: 2, c: 0 }, e: { r: 2, c: 1 } });
+                ws1['!merges'].push({ s: { r: lastDataRow + 1, c: 0 }, e: { r: lastDataRow + 1, c: headers.length - 1 } });
+                
+                // Hoja de Resumen con formato
+                const ws2 = XLSX.utils.aoa_to_sheet(resumenData);
+                
+                // Aplicar formatos a la hoja de resumen
+                if (!ws2['!merges']) ws2['!merges'] = [];
+                ws2['!merges'].push({ s: { r: 0, c: 0 }, e: { r: 0, c: 3 } });
+                ws2['!merges'].push({ s: { r: 1, c: 0 }, e: { r: 1, c: 1 } });
+                ws2['!merges'].push({ s: { r: 2, c: 0 }, e: { r: 2, c: 1 } });
+                ws2['!merges'].push({ s: { r: 10, c: 0 }, e: { r: 10, c: 2 } });
+                ws2['!merges'].push({ s: { r: 10 + Object.keys(tiposCount).length + 2, c: 0 }, e: { r: 10 + Object.keys(tiposCount).length + 2, c: 2 } });
+                ws2['!merges'].push({ s: { r: 10 + Object.keys(tiposCount).length + 2 + Object.keys(clasificacionCount).length + 3, c: 0 }, e: { r: 10 + Object.keys(tiposCount).length + 2 + Object.keys(clasificacionCount).length + 3, c: 3 } });
+                ws2['!merges'].push({ s: { r: 10 + Object.keys(tiposCount).length + 2 + Object.keys(clasificacionCount).length + 10, c: 1 }, e: { r: 10 + Object.keys(tiposCount).length + 2 + Object.keys(clasificacionCount).length + 10, c: 3 } });
+                ws2['!merges'].push({ s: { r: 10 + Object.keys(tiposCount).length + 2 + Object.keys(clasificacionCount).length + 11, c: 1 }, e: { r: 10 + Object.keys(tiposCount).length + 2 + Object.keys(clasificacionCount).length + 11, c: 3 } });
+
+                // Ajustar anchos de columnas
+                ws1['!cols'] = headers.map(() => ({ wch: 18 }));
+                ws2['!cols'] = [
+                    { wch: 35 },  // Columna A más ancha para títulos
+                    { wch: 20 },  // Columna B
+                    { wch: 15 },  // Columna C  
+                    { wch: 25 }   // Columna D
+                ];
+
+                XLSX.utils.book_append_sheet(wb, ws1, 'Datos PQRSDF');
+                XLSX.utils.book_append_sheet(wb, ws2, 'Resumen y Métricas');
+
+                updateProgress(95, 'Guardando archivo...');
+
+                const fileName = `PQRSDF_ANALISIS_${new Date().toISOString().slice(0, 10)}.xlsx`;
+                XLSX.writeFile(wb, fileName);
+
+                updateProgress(100, 'Completado');
+
+                // Restaurar botón después de un tiempo
+                setTimeout(() => {
+                    generateButton.disabled = false;
+                    generateButton.innerHTML = '<i class="fas fa-download button-icon"></i> GENERAR EXCEL CON ANÁLISIS COMPLETO';
+                    progressContainer.style.display = 'none';
+                }, 1000);
+            }, 500);
+        }
+
+        function showError(message) {
+            errorText.textContent = message;
+            errorMessage.style.display = 'flex';
+            
+            // Ocultar el mensaje después de 5 segundos
+            setTimeout(() => {
+                hideError();
+            }, 5000);
+        }
+
+        function hideError() {
+            errorMessage.style.display = 'none';
+        }
+    </script>
+</body>
+</html>
